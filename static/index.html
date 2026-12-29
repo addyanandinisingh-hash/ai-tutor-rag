@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAG AI Tutor</title>
+<style>
+body{font-family:Arial,sans-serif;max-width:850px;margin:35px auto;padding:0 18px;background:#f6f7fb;color:#202336}
+h1{color:#4f46e5}.panel{background:white;padding:20px;border-radius:12px;margin:16px 0;box-shadow:0 2px 12px #0000000d}
+button{background:#5145cd;color:white;border:0;border-radius:7px;padding:10px 16px;cursor:pointer}
+button:disabled{opacity:.5}input{padding:10px;max-width:100%}#chat{min-height:220px;max-height:420px;overflow:auto}
+.user{background:#eef2ff;padding:12px;border-radius:8px;margin:10px 0}.bot{background:#f1f5f9;padding:12px;border-radius:8px;margin:10px 0;white-space:pre-wrap}
+img{display:block;max-width:100%;max-height:260px;margin-top:12px;border-radius:8px}.muted{color:#667085}.error{color:#b42318}
+</style></head>
+<body>
+<h1>RAG AI Tutor</h1>
+<p class="muted">Upload a chapter PDF and ask questions. Answers are generated from retrieved chapter text.</p>
+<div class="panel">
+<h3>1. Upload chapter PDF</h3>
+<input type="file" id="pdf" accept=".pdf,application/pdf">
+<button id="upload">Upload PDF</button><p id="status" class="muted">No PDF uploaded yet.</p>
+</div>
+<div class="panel">
+<h3>2. Ask your tutor</h3>
+<div id="chat" aria-live="polite"></div>
+<input id="question" style="width:70%" placeholder="e.g. How is sound produced?" disabled>
+<button id="send" disabled>Send</button>
+<p class="muted">Try: How is sound produced by a school bell? / What is an echo? / Who won the cricket world cup?</p>
+</div>
+<script>
+let topicId=null;
+const el=id=>document.getElementById(id);
+function addMessage(cls,text){const d=document.createElement('div');d.className=cls;d.textContent=text;el('chat').appendChild(d);el('chat').scrollTop=el('chat').scrollHeight;return d;}
+el('upload').onclick=async()=>{
+ const file=el('pdf').files[0];if(!file){el('status').textContent='Choose a PDF first.';return;}
+ el('upload').disabled=true;el('status').textContent='Uploading, extracting text and creating embeddings...';
+ const form=new FormData();form.append('file',file);
+ try{const r=await fetch('/upload',{method:'POST',body:form});const j=await r.json();if(!r.ok)throw Error(j.detail||'Upload failed');
+ topicId=j.topicId;el('status').textContent=`Ready! ${j.pages} pages and ${j.chunks} chunks indexed.`;
+ el('question').disabled=false;el('send').disabled=false;
+ }catch(e){el('status').textContent=e.message;el('status').className='error';}
+ finally{el('upload').disabled=false;}
+};
+async function send(){
+ const q=el('question').value.trim();if(!q||!topicId)return;
+ el('question').value='';addMessage('user','You: '+q);el('send').disabled=true;
+ const waiting=addMessage('bot','Thinking...');
+ try{const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topicId,question:q})});
+ const j=await r.json();if(!r.ok)throw Error(j.detail||'Request failed');
+ waiting.textContent='Tutor: '+j.answer;
+ if(j.image){const img=document.createElement('img');img.src=j.image.url;img.alt=j.image.title;waiting.appendChild(img);const caption=document.createElement('small');caption.textContent=j.image.title;waiting.appendChild(caption);}
+ if(j.sources?.length){const src=document.createElement('small');src.textContent='\\nSources: '+j.sources.map(s=>'p. '+s.pages.join(', ')).join('; ');waiting.appendChild(src);}
+ }catch(e){waiting.textContent='Error: '+e.message;}
+ finally{el('send').disabled=false;el('question').focus();}
+}
+el('send').onclick=send;el('question').onkeydown=e=>{if(e.key==='Enter')send();};
+</script></body></html>
