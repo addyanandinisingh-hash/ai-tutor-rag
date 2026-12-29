@@ -2,6 +2,9 @@
 
 A small FastAPI + Ollama application that indexes a chapter PDF, retrieves the four most relevant text chunks, generates a chapter-grounded answer, and optionally displays one relevant diagram.
 
+
+Video Link - https://drive.google.com/file/d/1Xmsf94mA6ECPeF3JthkngOtHs3gjAUia/view?usp=sharing
+
 ## Features
 - PDF upload with file validation and text extraction (PyMuPDF)
 - Sentence-based chunks (about 140 words)
